@@ -1,4 +1,11 @@
 <!DOCTYPE html>
+<!--
+  NFC 태그 URL 목록 (NFC Tools 앱에서 "URL/URI" 레코드로 각 NTAG213 태그에 기록)
+  연꽃문 항아리: https://zzideun-potato.github.io/sound-of-k-heritage-haptic-prototype/?exhibit=lotus_jar
+  청자양각보상당초문완: https://zzideun-potato.github.io/sound-of-k-heritage-haptic-prototype/?exhibit=celadon_peony
+  청자상감국화구름학무늬기름병: https://zzideun-potato.github.io/sound-of-k-heritage-haptic-prototype/?exhibit=celadon_crane
+  활옷: https://zzideun-potato.github.io/sound-of-k-heritage-haptic-prototype/?exhibit=hwahot
+-->
 <html lang="ko">
 <head>
 <meta charset="UTF-8" />
@@ -748,6 +755,27 @@ const EXHIBITS = {
   }
 };
 const ORDER = ["lotus","arabesque","cloud","hanbok"];
+const NFC_EXHIBIT_MAP = Object.freeze({
+  lotus_jar:"lotus",
+  celadon_peony:"arabesque",
+  celadon_crane:"cloud",
+  hwahot:"hanbok",
+  hwarot:"hanbok"
+});
+const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) ||
+  (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
+const WEB_NFC_SUPPORTED = "NDEFReader" in window;
+function resolveExhibitParam(value){
+  return NFC_EXHIBIT_MAP[String(value||"").trim().toLowerCase()]||null;
+}
+async function loadExhibit(exhibitParam,source="url"){
+  const id=resolveExhibitParam(exhibitParam);
+  if(!id) return false;
+  console.log(`[NFC/${source}] exhibit=${exhibitParam} -> ${id}`);
+  await openExhibit(id);
+  return true;
+}
+window.loadExhibit=loadExhibit;
 function escAttr(s){ return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m])); }
 function withJosa(word,pair){
   const text=String(word).trim();
@@ -1358,6 +1386,13 @@ function viewHome(){
 
 /* ---------- 스캔 ---------- */
 function viewScan(){
+  const nfcChipText=WEB_NFC_SUPPORTED?"여기를 눌러 NFC 스캔 시작":"여기를 눌러 ‘찍기’ 체험";
+  const nfcButtonText=WEB_NFC_SUPPORTED?"실제 NFC 스캔 시작":(IS_IOS?"NFC 작동 미리보기":"휴대폰 찍어보기");
+  const nfcAria=WEB_NFC_SUPPORTED?"NFC 스캔을 시작하고 휴대폰 뒷면을 전시물 태그에 대기":"NFC 태그 인식 과정을 미리 체험하기";
+  const iosGuide=IS_IOS?`<div class="card" role="note" style="margin:12px 0;border-color:var(--gold);background:rgba(224,174,75,.08)">
+    <b style="display:block;color:var(--gold);margin-bottom:6px">iPhone NFC 이용 안내</b>
+    <p class="md" style="margin:0">iPhone 상단을 전시물의 NFC 태그에 대면 알림이 나타납니다. 알림을 누르면 이 페이지가 열리고 해당 전시물이 자동으로 표시됩니다. 별도 앱 설치는 필요하지 않습니다.</p>
+  </div>`:"";
   return `
   <span class="eyebrow">전시물 인식</span>
   <h1 class="sc">전시물을 인식하세요</h1>
@@ -1371,13 +1406,14 @@ function viewScan(){
       <span class="tag">겨냥 불필요</span>
     </div>
     <p class="md">버스·지하철에서 <b>교통카드를 단말기에 찍는 것</b>과 똑같습니다. 전시물 받침대의 ‘대는 곳’에 휴대폰 뒷면을 살짝 대면, 화면을 보지 않아도 <b>진동과 안내 음성</b>으로 인식을 알려드립니다.</p>
-    <div class="nfc-zone" id="nfcZone" role="button" tabindex="0" onclick="nfcTap()" onkeydown="nfcZoneKey(event)" aria-label="휴대폰을 NFC 대는 곳에 찍어 전시물을 인식하는 체험 실행">
+    ${iosGuide}
+    <div class="nfc-zone" id="nfcZone" role="button" tabindex="0" onclick="nfcTap()" onkeydown="nfcZoneKey(event)" aria-label="${nfcAria}">
       <span class="wave w1"></span><span class="wave w2"></span><span class="wave w3"></span>
       <span class="phone-ic" aria-hidden="true"></span>
       <span class="pad" aria-hidden="true">${ICON_NFC}<small>대는 곳</small></span>
-      <span class="tagchip" id="nfcChip">여기를 눌러 ‘찍기’ 체험</span>
+      <span class="tagchip" id="nfcChip">${nfcChipText}</span>
     </div>
-    <button class="btn primary block" onclick="nfcTap()">${ICON_NFC} 휴대폰 찍어보기</button>
+    <button class="btn primary block" id="nfcButton" onclick="nfcTap()">${ICON_NFC} ${nfcButtonText}</button>
     <p class="findmark">전시 받침대에서 <span class="markic">${ICON_NFC}</span> 이 표시를 찾으세요.</p>
   </div>
 
@@ -1406,8 +1442,8 @@ function viewScan(){
     <button class="btn block" style="margin-top:12px" onclick="scanExhibit('lotus')">${ico('<rect x="4" y="4" width="6" height="6" rx="1" fill="currentColor"/><rect x="14" y="4" width="6" height="6" rx="1" fill="currentColor"/><rect x="4" y="14" width="6" height="6" rx="1" fill="currentColor"/><path d="M14 14h2v2M18 18h2M14 18v2"/>')} QR 스캔하기</button>
   </div>
 
-  <div class="section-label">또는 전시물 번호 직접 입력</div>
-  <div class="card">
+  <div class="section-label">${IS_IOS?"iPhone 주요 대안: 전시물 번호 직접 입력":"또는 전시물 번호 직접 입력"}</div>
+  <div class="card"${IS_IOS?' style="border-color:var(--gold)"':""}>
     <form class="number-entry" onsubmit="return submitExhibitNumber(event)" novalidate>
       <div class="number-field">
         <label for="exhibitNumber">전시물 번호 4자리</label>
@@ -1668,6 +1704,7 @@ let hasRenderedScreen=false;
 function go(screen){
   // 떠나는 화면 정리
   stopVisualizer();
+  if(state.screen==="scan"&&screen!=="scan") stopNfcScan();
   if(state.screen==="sono"){ engine.stop(); stopHaptics(); sonoPlaying=false; TTS.stop(); }
   if(state.screen==="narration"){ narrSession++;TTS.stop();narrPlaying=false;resetNarrationPosition(); }
   if(state.screen==="ask"&&screen!=="ask"&&chatRecognition){ try{chatRecognition.stop();}catch(e){} chatRecognition=null; chatListening=false; }
@@ -1742,18 +1779,97 @@ function submitExhibitNumber(event){
   return false;
 }
 window.submitExhibitNumber=submitExhibitNumber;
-function nfcTap(){
+let activeNdefReader=null;
+let nfcAbortController=null;
+const NDEF_URI_PREFIXES={1:"http://www.",2:"https://www.",3:"http://",4:"https://"};
+function setNfcUi(kind,message){
   const z=document.getElementById("nfcZone"); const chip=document.getElementById("nfcChip");
+  const button=document.getElementById("nfcButton");
+  if(z){ z.classList.toggle("scanning",kind==="scanning"); z.classList.toggle("done",kind==="done"); }
+  if(chip) chip.textContent=message;
+  if(button) button.setAttribute("aria-busy",kind==="scanning"?"true":"false");
+}
+function stopNfcScan(){
+  if(nfcAbortController){ try{ nfcAbortController.abort(); }catch(e){} }
+  nfcAbortController=null;
+  activeNdefReader=null;
+}
+function decodeNdefRecord(record){
+  if(!record||!record.data) return "";
+  const view=record.data;
+  const bytes=new Uint8Array(view.buffer,view.byteOffset,view.byteLength);
+  if(!bytes.length) return "";
+  const decoder=new TextDecoder(record.encoding||"utf-8");
+  const prefix=NDEF_URI_PREFIXES[bytes[0]];
+  return prefix?prefix+decoder.decode(bytes.slice(1)).trim():decoder.decode(bytes).trim();
+}
+function getExhibitParamFromNdef(message){
+  for(const record of message.records||[]){
+    const value=decodeNdefRecord(record);
+    try{
+      const exhibitParam=new URL(value,location.href).searchParams.get("exhibit");
+      if(exhibitParam) return exhibitParam;
+    }catch(e){}
+  }
+  return null;
+}
+function simulateNfcTap(){
+  const z=document.getElementById("nfcZone");
   if(!z||z.classList.contains("scanning")) return;
-  z.classList.remove("done"); z.classList.add("scanning"); if(chip) chip.textContent="대는 곳에 찍는 중…";
+  setNfcUi("scanning","대는 곳에 찍는 중…");
   srAnnounce("전시물을 찾는 중입니다.");
   try{ if(navigator.vibrate) navigator.vibrate(25); }catch(e){}
   if(voiceOn) appSpeak("전시물을 찾고 있습니다.");
   setTimeout(()=>{
-    z.classList.remove("scanning"); z.classList.add("done"); if(chip) chip.textContent="‘딩’ 연꽃문 인식됨";
+    setNfcUi("done","‘딩’ 연꽃문 인식됨");
     nfcBeep(); try{ if(navigator.vibrate) navigator.vibrate([18,40,18]); }catch(e){}
     setTimeout(()=>openExhibit("lotus"),460);
   },1500);
+}
+async function nfcTap(){
+  const z=document.getElementById("nfcZone");
+  if(!z||z.classList.contains("scanning")) return;
+  if(!WEB_NFC_SUPPORTED){ simulateNfcTap(); return; }
+  if(!window.isSecureContext){
+    setNfcUi("error","NFC는 HTTPS 연결에서 사용할 수 있습니다");
+    srAnnounce("NFC 스캔은 HTTPS 보안 연결에서 사용할 수 있습니다. 전시물 번호를 입력해 주세요.");
+    return;
+  }
+  stopNfcScan();
+  setNfcUi("scanning","NFC 스캔 중… 휴대폰을 태그에 대세요");
+  srAnnounce("NFC 스캔 중입니다. 휴대폰 뒷면을 태그에 대세요.");
+  if(voiceOn) appSpeak("NFC 스캔 중입니다. 휴대폰 뒷면을 태그에 대세요.");
+  try{
+    nfcAbortController=new AbortController();
+    activeNdefReader=new NDEFReader();
+    activeNdefReader.onreadingerror=()=>{
+      setNfcUi("error","태그를 읽지 못했습니다. 다시 대어 주세요");
+      srAnnounce("NFC 태그를 읽지 못했습니다. 휴대폰 뒷면을 태그에 다시 대어 주세요.");
+    };
+    activeNdefReader.onreading=async event=>{
+      const exhibitParam=getExhibitParamFromNdef(event.message);
+      const exhibitId=resolveExhibitParam(exhibitParam);
+      if(!exhibitId){
+        setNfcUi("error","등록되지 않은 전시물 태그입니다");
+        srAnnounce("등록되지 않은 전시물 태그입니다. 전시물 번호를 입력해 주세요.");
+        return;
+      }
+      stopNfcScan();
+      setNfcUi("done",`‘딩’ ${EXHIBITS[exhibitId].name} 인식됨`);
+      nfcBeep();
+      try{ if(navigator.vibrate) navigator.vibrate([18,40,18]); }catch(e){}
+      setTimeout(()=>loadExhibit(exhibitParam,"web-nfc"),460);
+    };
+    await activeNdefReader.scan({signal:nfcAbortController.signal});
+  }catch(error){
+    if(error&&error.name==="AbortError") return;
+    stopNfcScan();
+    const denied=error&&error.name==="NotAllowedError";
+    const message=denied?"NFC 권한이 필요합니다. 다시 눌러 허용해 주세요":"NFC를 시작할 수 없습니다. 번호로 찾아 주세요";
+    setNfcUi("error",message);
+    srAnnounce(message);
+    console.warn("[Web NFC] scan failed",error);
+  }
 }
 function nfcZoneKey(e){
   if(e.key==="Enter"||e.key===" "){
@@ -2167,8 +2283,10 @@ function toggleSetting(kind,btn){
 window.toggleSetting=toggleSetting;
 
 /* 첫 화면 */
-go("home");
 analyzeAllExhibitFeatures();
+const initialExhibitParam=new URLSearchParams(location.search).get("exhibit");
+if(initialExhibitParam&&resolveExhibitParam(initialExhibitParam)) loadExhibit(initialExhibitParam,"url");
+else go("home");
 </script>
 </body>
 </html>
